@@ -23,44 +23,46 @@
       <span class="hint">click a column to sort</span>
     </div>
 
-    <table>
-      <thead>
-        <tr>
-          <th>id</th>
-          <th>title</th>
-          <th>by</th>
-          <th>
-            <a class="{% if sort == "publish_at" %}active{% endif %}"
-               href="{{ self.publish_url() }}">publish at (UTC) <span class="arrow">{{ self.publish_arrow() }}</span></a>
-          </th>
-          <th>
-            <a class="{% if sort == "created_at" %}active{% endif %}"
-               href="{{ self.created_url() }}">created (UTC) <span class="arrow">{{ self.created_arrow() }}</span></a>
-          </th>
-          <th>status</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for p in pastes %}
-        <tr>
-          <td class="id"><a href="/p/{{ p.id }}">{{ p.id }}</a></td>
-          <td class="title">{{ p.title }}</td>
-          <td class="hint">{{ p.owner }}</td>
-          <td>{{ p.publish_at }}</td>
-          <td>{{ p.created_at }}</td>
-          {% if p.revealed %}
-          <td>revealed</td>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>id</th>
+            <th>title</th>
+            <th>by</th>
+            <th>
+              <a class="{% if sort == "publish_at" %}active{% endif %}"
+                 href="{{ self.publish_url() }}">publish at (UTC) <span class="arrow">{{ self.publish_arrow() }}</span></a>
+            </th>
+            <th>
+              <a class="{% if sort == "created_at" %}active{% endif %}"
+                 href="{{ self.created_url() }}">created (UTC) <span class="arrow">{{ self.created_arrow() }}</span></a>
+            </th>
+            <th>status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in pastes %}
+          <tr>
+            <td class="id"><a href="/p/{{ p.id }}">{{ p.id }}</a></td>
+            <td class="title" title="{{ p.title }}">{{ p.title }}</td>
+            <td class="hint">{{ p.owner }}</td>
+            <td>{{ p.publish_at }}</td>
+            <td>{{ p.created_at }}</td>
+            {% if p.revealed %}
+            <td>revealed</td>
+            {% else %}
+            <td class="scheduled">scheduled &middot; in {{ p.reveal_in }}</td>
+            {% endif %}
+            <td>{% if !p.subscribe_url.is_empty() %}<a href="{{ p.subscribe_url }}" title="notify me on Telegram">🔔</a>{% endif %}</td>
+          </tr>
           {% else %}
-          <td class="scheduled">scheduled &middot; in {{ p.reveal_in }}</td>
-          {% endif %}
-          <td>{% if !p.subscribe_url.is_empty() %}<a href="{{ p.subscribe_url }}" title="notify me on Telegram">🔔</a>{% endif %}</td>
-        </tr>
-        {% else %}
-        <tr><td colspan="7" class="empty">no pastes match</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+          <tr><td colspan="7" class="empty">no pastes match</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
 
     <nav>
       {% if has_prev %}<a href="{{ self.prev_url() }}">&larr; prev</a>{% else %}<span></span>{% endif %}
