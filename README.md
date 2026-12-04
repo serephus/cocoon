@@ -70,6 +70,9 @@ With a raw body, `title`, `publish_at`, and `private` can be set through query
 parameters, e.g. `.../api/paste?title=note&publish_at=2030-01-01&private=1`.
 Form and multipart bodies accept the same fields.
 
+Requests may be gzip-compressed by setting `Content-Encoding: gzip`; the
+server decompresses them before parsing.
+
 Content is limited to 4 MiB (`COCOON_MAX_CONTENT_BYTES`). Telegram text
 messages cap `/new` at 4096 characters, so larger pastes are created via the
 web or API; when showing a long paste, the bot sends it as a `.txt` document.

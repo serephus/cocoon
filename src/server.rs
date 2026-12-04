@@ -3,6 +3,7 @@ use axum::body::Body;
 use axum::extract::DefaultBodyLimit;
 use axum::http::Request;
 use axum::routing::{get, post};
+use tower_http::decompression::RequestDecompressionLayer;
 use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
 use tower_http::trace::{DefaultOnFailure, DefaultOnResponse, TraceLayer};
 use tracing::Level;
@@ -29,6 +30,7 @@ pub fn app(state: AppState) -> Router {
         .route("/healthz", get(healthz))
         .route(&webhook_path, post(webhook::handle))
         .layer(DefaultBodyLimit::max(body_limit))
+        .layer(RequestDecompressionLayer::new())
         .layer(PropagateRequestIdLayer::x_request_id())
         .layer(
             TraceLayer::new_for_http()
