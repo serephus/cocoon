@@ -506,39 +506,6 @@ pub fn prune_updates(db: &Database, older_than: i64) -> Result<usize, AppError> 
     Ok(removed)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn prune_updates_drops_old_deliveries() {
-        let dir = std::env::temp_dir().join(format!("cocoon-store-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("store.redb");
-        let _ = std::fs::remove_file(&path);
-        let db = build_pool(path.to_str().unwrap()).unwrap();
-
-        let txn = db.begin_write().unwrap();
-        {
-            let mut updates = txn.open_table(UPDATES).unwrap();
-            updates.insert(1, 100).unwrap();
-            updates.insert(2, 200).unwrap();
-        }
-        txn.commit().unwrap();
-
-        assert_eq!(prune_updates(&db, 150).unwrap(), 1);
-        {
-            let read = db.begin_read().unwrap();
-            let updates = read.open_table(UPDATES).unwrap();
-            assert!(updates.get(1).unwrap().is_none());
-            assert!(updates.get(2).unwrap().is_some());
-        }
-
-        drop(db);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Conversations (wizard state)
 // ---------------------------------------------------------------------------
@@ -613,4 +580,37 @@ pub fn purge_stale_conversations(db: &Database, older_than: i64) -> Result<usize
     }
     txn.commit()?;
     Ok(removed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prune_updates_drops_old_deliveries() {
+        let dir = std::env::temp_dir().join(format!("cocoon-store-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("store.redb");
+        let _ = std::fs::remove_file(&path);
+        let db = build_pool(path.to_str().unwrap()).unwrap();
+
+        let txn = db.begin_write().unwrap();
+        {
+            let mut updates = txn.open_table(UPDATES).unwrap();
+            updates.insert(1, 100).unwrap();
+            updates.insert(2, 200).unwrap();
+        }
+        txn.commit().unwrap();
+
+        assert_eq!(prune_updates(&db, 150).unwrap(), 1);
+        {
+            let read = db.begin_read().unwrap();
+            let updates = read.open_table(UPDATES).unwrap();
+            assert!(updates.get(1).unwrap().is_none());
+            assert!(updates.get(2).unwrap().is_some());
+        }
+
+        drop(db);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
