@@ -2,7 +2,7 @@ pub mod models;
 
 use std::sync::Arc;
 
-use redb::{Database, ReadableTable, TableDefinition};
+use redb::{Builder, Database, ReadableTable, TableDefinition};
 use serde::{Deserialize, Serialize};
 
 use crate::clock::now_unix;
@@ -15,6 +15,10 @@ use self::models::*;
 /// Shared handle to the redb database. redb serializes writers internally, so
 /// no connection pool is needed; the alias is kept for call-site continuity.
 pub type DbPool = Arc<Database>;
+
+/// redb defaults to a 1 GiB page cache, which is far more than this database
+/// needs. Keep the steady-state footprint small on constrained hosts.
+const PAGE_CACHE_SIZE: usize = 16 * 1024 * 1024;
 
 const CONTENTS: TableDefinition<&str, &str> = TableDefinition::new("pastes");
 const PASTE_META: TableDefinition<&str, &str> = TableDefinition::new("paste_meta");
@@ -76,7 +80,9 @@ impl StoredPaste {
 }
 
 pub fn build_pool(db_path: &str) -> anyhow::Result<DbPool> {
-    let db = Database::create(db_path)?;
+    let db = Builder::new()
+        .set_cache_size(PAGE_CACHE_SIZE)
+        .create(db_path)?;
     let txn = db.begin_write()?;
     {
         txn.open_table(CONTENTS)?;
@@ -478,6 +484,28 @@ pub fn forget_update(db: &Database, update_id: i64) -> Result<usize, AppError> {
     Ok(removed)
 }
 
+/// Drop Telegram update dedupe entries older than `older_than` (Unix seconds).
+pub fn prune_updates(db: &Database, older_than: i64) -> Result<usize, AppError> {
+    let txn = db.begin_write()?;
+    let removed;
+    {
+        let mut table = txn.open_table(UPDATES)?;
+        let mut stale = Vec::new();
+        for entry in table.iter()? {
+            let (key, value) = entry?;
+            if value.value() < older_than {
+                stale.push(key.value());
+            }
+        }
+        removed = stale.len();
+        for update_id in stale {
+            table.remove(update_id)?;
+        }
+    }
+    txn.commit()?;
+    Ok(removed)
+}
+
 // ---------------------------------------------------------------------------
 // Conversations (wizard state)
 // ---------------------------------------------------------------------------
@@ -552,4 +580,37 @@ pub fn purge_stale_conversations(db: &Database, older_than: i64) -> Result<usize
     }
     txn.commit()?;
     Ok(removed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prune_updates_drops_old_deliveries() {
+        let dir = std::env::temp_dir().join(format!("cocoon-store-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("store.redb");
+        let _ = std::fs::remove_file(&path);
+        let db = build_pool(path.to_str().unwrap()).unwrap();
+
+        let txn = db.begin_write().unwrap();
+        {
+            let mut updates = txn.open_table(UPDATES).unwrap();
+            updates.insert(1, 100).unwrap();
+            updates.insert(2, 200).unwrap();
+        }
+        txn.commit().unwrap();
+
+        assert_eq!(prune_updates(&db, 150).unwrap(), 1);
+        {
+            let read = db.begin_read().unwrap();
+            let updates = read.open_table(UPDATES).unwrap();
+            assert!(updates.get(1).unwrap().is_none());
+            assert!(updates.get(2).unwrap().is_some());
+        }
+
+        drop(db);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
