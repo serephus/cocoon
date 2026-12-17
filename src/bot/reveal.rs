@@ -7,6 +7,9 @@ use crate::store::{self, models::Paste};
 const REVEAL_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
 /// Stale wizard state is discarded after this many seconds.
 const CONVERSATION_TTL: i64 = 30 * 60;
+/// Telegram only retries webhook deliveries for a limited time; keep update
+/// dedupe entries comfortably longer than that.
+const UPDATE_RETENTION: i64 = 7 * 24 * 60 * 60;
 
 pub async fn run(state: AppState) {
     let mut ticker = tokio::time::interval(REVEAL_INTERVAL);
@@ -23,6 +26,7 @@ async fn tick(state: &AppState) -> Result<(), AppError> {
     let now = now_unix();
     store::run(&state.pool, move |conn| {
         store::purge_stale_conversations(conn, now - CONVERSATION_TTL)?;
+        store::prune_updates(conn, now - UPDATE_RETENTION)?;
         Ok(())
     })
     .await?;
