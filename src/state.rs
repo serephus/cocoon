@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use topcoat::context::{Cx, context};
+
 use crate::bot::Messenger;
 use crate::config::Config;
 use crate::store::DbPool;
@@ -12,4 +14,9 @@ pub struct AppState {
     pub messenger: Arc<dyn Messenger>,
     /// The bot's @username, used to build deep links (empty if unknown).
     pub bot_username: Arc<str>,
+}
+
+/// Borrow the application state registered on the Topcoat router.
+pub fn state(cx: &Cx) -> &AppState {
+    context::<AppState>(cx)
 }

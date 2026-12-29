@@ -1,7 +1,8 @@
-use axum::Json;
-use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
 use serde_json::json;
+use topcoat::context::Cx;
+use topcoat::router::StatusCode;
+use topcoat::router::content::Json;
+use topcoat::router::response::{IntoResponse, Response};
 
 /// Errors that can cross the async/blocking boundary.
 #[derive(Debug, thiserror::Error)]
@@ -35,7 +36,7 @@ impl AppError {
         }
     }
 
-    fn log_if_internal(&self) {
+    pub fn log_if_internal(&self) {
         if self.status() == StatusCode::INTERNAL_SERVER_ERROR {
             tracing::error!(error = %self, "internal error");
         }
@@ -90,11 +91,12 @@ impl From<serde_json::Error> for AppError {
     }
 }
 
-/// Plain-text rendering, used by `/p/{id}` and the form routes.
+/// Plain-text rendering, used by `/p/{id}` and the webhook.
 impl IntoResponse for AppError {
-    fn into_response(self) -> Response {
+    fn into_response(self, cx: &Cx) -> topcoat::Result<Response> {
         self.log_if_internal();
-        (self.status(), self.to_string()).into_response()
+        let status = self.status();
+        (status, self.to_string()).into_response(cx)
     }
 }
 
@@ -108,9 +110,9 @@ impl From<AppError> for ApiError {
 }
 
 impl IntoResponse for ApiError {
-    fn into_response(self) -> Response {
+    fn into_response(self, cx: &Cx) -> topcoat::Result<Response> {
         self.0.log_if_internal();
         let status = self.0.status();
-        (status, Json(json!({ "error": self.0.to_string() }))).into_response()
+        (status, Json(json!({ "error": self.0.to_string() }))).into_response(cx)
     }
 }
