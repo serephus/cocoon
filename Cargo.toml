@@ -2,7 +2,7 @@
 name = "cocoon"
 version = "0.2.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.99"
 description = "A Telegram time-locked pastebin bot"
 homepage = "https://github.com/serephus/cocoon"
 repository = "https://github.com/serephus/cocoon"
@@ -20,13 +20,21 @@ categories = [
 ]
 
 [dependencies]
-axum = { version = "0.8", features = ["multipart"] }
+topcoat = { version = "0.12.1", default-features = false, features = [
+  "router",
+  "serve",
+  "view",
+  "multipart",
+  "metadata",
+  "tower",
+] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal"] }
+tower = "0.5"
 tower-http = { version = "0.7", features = [
   "trace",
   "request-id",
-  "decompression-gzip",
 ] }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 teloxide = { version = "0.17", default-features = false, features = ["rustls"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 serde = { version = "1", features = ["derive"] }
@@ -35,7 +43,6 @@ serde_urlencoded = "0.7"
 redb = "2.6"
 sha2 = "0.11"
 time = { version = "0.3", features = ["formatting", "parsing"] }
-askama = "0.16"
 percent-encoding = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

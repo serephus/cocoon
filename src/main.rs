@@ -66,9 +66,7 @@ async fn main() -> anyhow::Result<()> {
     let app = server::app(state);
     let listener = TcpListener::bind(bind).await.context("binding listener")?;
     tracing::info!("cocoon listening on http://{bind}");
-    axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
-        .await?;
+    topcoat::serve_until(listener, app, shutdown_signal()).await?;
     Ok(())
 }
 
